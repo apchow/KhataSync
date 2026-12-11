@@ -1,0 +1,48 @@
+{
+  "scenario": "3-Way Mismatch + 45-Day MSMED Overdue Demo",
+  "purchase_order": {
+    "documentNumber": "PO-2026-104",
+    "vendorName": "Shree Balaji Packaging",
+    "vendorGstin": "29ABCDE1234F1Z5",
+    "issueDateIso": "2026-10-20",
+    "items": [
+      {
+        "skuOrName": "Corrugated Boxes 12x12",
+        "quantity": 100,
+        "unitPriceInr": 42.0,
+        "gstPercent": 18.0
+      }
+    ],
+    "declaredTotalInr": 4956.0
+  },
+  "delivery_challan": {
+    "documentNumber": "CH-882",
+    "vendorName": "Shree Balaji Packaging",
+    "issueDateIso": "2026-10-22",
+    "notes_hi": "माल प्राप्त: 95 डिब्बे (5 क्षतिग्रस्त)",
+    "items": [
+      {
+        "skuOrName": "Corrugated Boxes 12x12",
+        "quantity": 95,
+        "unitPriceInr": 42.0,
+        "gstPercent": 18.0
+      }
+    ],
+    "declaredTotalInr": 4708.2
+  },
+  "gst_invoice": {
+    "documentNumber": "INV-2026-991",
+    "vendorName": "Shree Balaji Packaging",
+    "vendorGstin": "29ABCDE1234F1Z5",
+    "issueDateIso": "2026-10-24",
+    "items": [
+      {
+        "skuOrName": "Corrugated Boxes 12x12",
+        "quantity": 100,
+        "unitPriceInr": 45.0,
+        "gstPercent": 18.0
+      }
+    ],
+    "declaredTotalInr": 5310.0
+  }
+}
