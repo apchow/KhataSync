@@ -1,0 +1,34 @@
+# Android & Gradle
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+*.keystore
+*.jks
+
+# On-Device Model Weights (NEVER commit large binaries to Git)
+*.litertlm
+*.tflite
+*.task
+*.gguf
+*.bin
+*.onnx
+models/
+
+# Python Companion
+__pycache__/
+*.pyc
+.venv/
+venv/
+exports/
