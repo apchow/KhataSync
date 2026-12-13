@@ -53,18 +53,23 @@ fun KhataSyncApp(
             vendorGstin = "29ABCDE1234F1Z5",
             issueDateIso = LocalDate.now().minusDays(48).toString(),
             items = listOf(LineItem("Corrugated Boxes 12x12", 100.0, 42.0, 18.0)),
-            declaredTotalInr = 4956.0
+            declaredTotalInr = 4956.0,
+            direction = Direction.PURCHASE // we bought the boxes, so we owe the vendor
         )
+        // Delivered 2 days after the PO: the MSMED clock starts here, not at the invoice date.
         val challan = po.copy(
             id = "ch-1",
             documentNumber = "CH-882",
             type = DocumentType.DELIVERY_CHALLAN,
-            items = listOf(LineItem("Corrugated Boxes 12x12", 95.0, 42.0, 18.0))
+            issueDateIso = LocalDate.now().minusDays(46).toString(),
+            items = listOf(LineItem("Corrugated Boxes 12x12", 95.0, 42.0, 18.0)),
+            declaredTotalInr = 4708.2
         )
         val invoice = po.copy(
             id = "inv-1",
             documentNumber = "INV-2026-991",
             type = DocumentType.GST_INVOICE,
+            issueDateIso = LocalDate.now().minusDays(44).toString(),
             items = listOf(LineItem("Corrugated Boxes 12x12", 100.0, 45.0, 18.0)),
             declaredTotalInr = 5310.0
         )
@@ -122,7 +127,7 @@ fun KhataSyncApp(
                         )
                         Text("Status: ${result.severity} • Total: ₹${"%.2f".format(result.invoiceTotalInr)}")
                         Text(
-                            "MSMED 45-Day Shield: ${result.daysElapsed} days elapsed " +
+                            "MSMED pay-by: ${result.payByIso ?: "paused (objection open)"} • ${result.clockBasis} " +
                                 "(Remaining: ${result.daysRemainingMsmed}d | Est. Interest: ₹${"%.2f".format(result.estimatedStatutoryInterestInr)})"
                         )
                         result.discrepancies.forEach { d ->

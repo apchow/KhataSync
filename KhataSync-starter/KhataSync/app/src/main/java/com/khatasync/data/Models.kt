@@ -9,6 +9,13 @@ enum class DocumentType {
     GST_INVOICE
 }
 
+/** Which side of the bill the user is on: PURCHASE = user is the buyer and owes the vendor; SALE = user is the supplier. */
+@Serializable
+enum class Direction {
+    PURCHASE,
+    SALE
+}
+
 @Serializable
 data class LineItem(
     val skuOrName: String,
@@ -31,7 +38,13 @@ data class BillDocument(
     val items: List<LineItem>,
     val declaredTotalInr: Double,
     val rawOcrText: String = "",
-    val isPaid: Boolean = false
+    val isPaid: Boolean = false,
+    val direction: Direction = Direction.PURCHASE,
+    val buyerName: String? = null, // counterparty on a SALE bill
+    // MSMED Act s.15 inputs. null writtenCreditDays = no written agreement (15-day rule applies).
+    val writtenCreditDays: Int? = null,
+    val objectionRaisedIso: String? = null, // written objection on delivery (YYYY-MM-DD)
+    val objectionResolvedIso: String? = null // day the supplier removed the objection (YYYY-MM-DD)
 )
 
 @Serializable
@@ -56,9 +69,15 @@ data class ReconciliationResult(
     val severity: MatchSeverity,
     val discrepancies: List<ReconciliationDiscrepancy>,
     val invoiceTotalInr: Double,
-    val daysElapsed: Long,
-    val daysRemainingMsmed: Long,
-    val estimatedStatutoryInterestInr: Double
+    val daysElapsed: Long, // days since the day of acceptance
+    val daysRemainingMsmed: Long, // days left until the pay-by date (negative = overdue)
+    val estimatedStatutoryInterestInr: Double,
+    val direction: Direction = Direction.PURCHASE,
+    val counterpartyName: String = vendorName,
+    val deliveryDateIso: String = "",
+    val acceptanceDateIso: String? = null, // null while a written objection is open
+    val payByIso: String? = null,
+    val clockBasis: String = ""
 )
 
 @Serializable

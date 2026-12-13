@@ -1,6 +1,7 @@
 package com.khatasync.domain
 
 import com.khatasync.data.BillDocument
+import com.khatasync.data.Direction
 import com.khatasync.data.MatchSeverity
 import com.khatasync.data.ReconciliationDiscrepancy
 import com.khatasync.data.ReconciliationResult
@@ -11,11 +12,11 @@ import kotlin.math.pow
 
 /**
  * Deterministic 3-Way Matcher (PO vs. Delivery Challan vs. GST Invoice)
- * paired with the Indian MSMED Act (Sections 15 & 16) 45-Day Cashflow Shield.
+ * paired with the Indian MSMED Act (Sections 15 & 16) payment clock, counted from
+ * delivery (see [DueDateCalculator]), not from the invoice date.
  */
 object ReconciliationEngine {
 
-    private const val MSMED_MAX_CREDIT_DAYS = 45L
     // Section 16: Compound interest with monthly rests at 3x RBI Bank Rate (~6.75% -> ~20.25% p.a.)
     private const val STATUTORY_ANNUAL_RATE = 0.2025
 
@@ -66,12 +67,23 @@ object ReconciliationEngine {
             )
         }
 
-        val issueDate = runCatching { LocalDate.parse(invoice.issueDateIso) }.getOrDefault(today)
-        val daysElapsed = ChronoUnit.DAYS.between(issueDate, today).coerceAtLeast(0L)
-        val daysRemaining = MSMED_MAX_CREDIT_DAYS - daysElapsed
+        // The clock starts at delivery (the challan date), not at the invoice date.
+        fun parse(iso: String?): LocalDate? = iso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val deliveryDate = parse(challan.issueDateIso) ?: parse(invoice.issueDateIso) ?: today
+        val clock = DueDateCalculator.compute(
+            deliveryDate = deliveryDate,
+            writtenCreditDays = invoice.writtenCreditDays ?: po.writtenCreditDays,
+            objectionRaised = parse(invoice.objectionRaisedIso),
+            objectionResolved = parse(invoice.objectionResolvedIso)
+        )
 
-        val interestInr = if (!invoice.isPaid && daysElapsed > MSMED_MAX_CREDIT_DAYS) {
-            val overdueMonths = (daysElapsed - MSMED_MAX_CREDIT_DAYS) / 30.0
+        val daysElapsed = clock.acceptanceDate?.let { ChronoUnit.DAYS.between(it, today).coerceAtLeast(0L) } ?: 0L
+        // While a written objection is open the clock is paused, so the full period remains.
+        val daysRemaining = clock.payBy?.let { ChronoUnit.DAYS.between(today, it) } ?: clock.periodDays
+        val daysOverdue = -daysRemaining
+
+        val interestInr = if (!invoice.isPaid && daysOverdue > 0) {
+            val overdueMonths = daysOverdue / 30.0
             val monthlyRate = STATUTORY_ANNUAL_RATE / 12.0
             invoice.declaredTotalInr * ((1.0 + monthlyRate).pow(overdueMonths) - 1.0)
         } else {
@@ -92,20 +104,49 @@ object ReconciliationEngine {
             invoiceTotalInr = invoice.declaredTotalInr,
             daysElapsed = daysElapsed,
             daysRemainingMsmed = daysRemaining,
-            estimatedStatutoryInterestInr = interestInr
+            estimatedStatutoryInterestInr = interestInr,
+            direction = invoice.direction,
+            counterpartyName = if (invoice.direction == Direction.SALE) {
+                invoice.buyerName ?: invoice.vendorName
+            } else {
+                invoice.vendorName
+            },
+            deliveryDateIso = deliveryDate.toString(),
+            acceptanceDateIso = clock.acceptanceDate?.toString(),
+            payByIso = clock.payBy?.toString(),
+            clockBasis = clock.basis
         )
     }
 
+    /**
+     * SALE: the user is the supplier, so the message goes to the buyer and asks for payment.
+     * PURCHASE: the user owes the vendor, so this is a note to the user to pay on time.
+     * It never asks the vendor to pay.
+     */
     fun draftWhatsappReminder(result: ReconciliationResult): String {
-        return if (result.daysRemainingMsmed < 0) {
-            "Namaste ${result.vendorName}, Invoice ${result.referenceKey} (₹${"%.2f".format(result.invoiceTotalInr)}) " +
-                "is overdue by ${abs(result.daysRemainingMsmed)} days beyond the 45-day MSMED Act limit. " +
-                "Estimated statutory interest accrued: ₹${"%.2f".format(result.estimatedStatutoryInterestInr)}. " +
-                "Kindly clear payment at the earliest."
-        } else {
-            "Namaste ${result.vendorName}, gentle reminder: Invoice ${result.referenceKey} " +
-                "(₹${"%.2f".format(result.invoiceTotalInr)}) is due in ${result.daysRemainingMsmed} days " +
-                "under the 45-day MSMED payment cycle. Thank you!"
+        val amount = "₹${"%.2f".format(result.invoiceTotalInr)}"
+        val payBy = result.payByIso ?: "on hold (written objection open)"
+        return when (result.direction) {
+            Direction.SALE -> if (result.daysRemainingMsmed < 0) {
+                "Namaste ${result.counterpartyName}, Invoice ${result.referenceKey} ($amount) " +
+                    "was due on $payBy under the MSMED Act (${result.clockBasis}) and is overdue by " +
+                    "${abs(result.daysRemainingMsmed)} days. " +
+                    "Estimated statutory interest accrued: ₹${"%.2f".format(result.estimatedStatutoryInterestInr)}. " +
+                    "Kindly clear payment at the earliest."
+            } else {
+                "Namaste ${result.counterpartyName}, gentle reminder: Invoice ${result.referenceKey} " +
+                    "($amount) is due on $payBy (${result.daysRemainingMsmed} days left) " +
+                    "under the MSMED Act payment rule. Thank you!"
+            }
+            Direction.PURCHASE -> if (result.daysRemainingMsmed < 0) {
+                "Payment overdue: you owe ${result.vendorName} $amount for ${result.referenceKey}. " +
+                    "MSMED pay-by date was $payBy (${result.clockBasis}), " +
+                    "${abs(result.daysRemainingMsmed)} days ago. " +
+                    "Estimated statutory interest you may owe: ₹${"%.2f".format(result.estimatedStatutoryInterestInr)}."
+            } else {
+                "Pay ${result.vendorName} $amount for ${result.referenceKey} by $payBy " +
+                    "(${result.daysRemainingMsmed} days left, ${result.clockBasis}) to avoid MSMED interest."
+            }
         }
     }
 }
