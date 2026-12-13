@@ -1,5 +1,7 @@
 {
-  "scenario": "3-Way Mismatch + 45-Day MSMED Overdue Demo",
+  "scenario": "3-Way Mismatch + MSMED Overdue Demo (purchase: we owe the vendor)",
+  "direction": "PURCHASE",
+  "msmed_clock_note": "No written agreement: pay within 15 days of delivery (challan 2026-10-22), so pay by 2026-11-06, interest from 2026-11-07. Counting 45 days from the invoice date (2026-10-24 -> 2026-12-08) was the old, wrong rule.",
   "purchase_order": {
     "documentNumber": "PO-2026-104",
     "vendorName": "Shree Balaji Packaging",
@@ -35,6 +37,8 @@
     "vendorName": "Shree Balaji Packaging",
     "vendorGstin": "29ABCDE1234F1Z5",
     "issueDateIso": "2026-10-24",
+    "direction": "PURCHASE",
+    "writtenCreditDays": null,
     "items": [
       {
         "skuOrName": "Corrugated Boxes 12x12",

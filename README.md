@@ -3,7 +3,7 @@
 **Offline Vernacular Bill Reconciliation & 45-Day MSME Cashflow Shield**  
 *Built for iQOO Builders Cup – India Edition (Dec 2026)*
 
-KhataSync runs **100% offline on-device** (Airplane Mode ready). Indian MSMEs snap crumpled English/Hindi challans, purchase orders, and GST invoices on an Android smartphone to run local 3-way reconciliation, flag quantity/rate mismatches, track statutory **MSMED Act 45-day payment deadlines**, and export reconciled batches to a laptop dashboard via Office Kit / local bridge.
+KhataSync runs **100% offline on-device** (Airplane Mode ready). Indian MSMEs snap crumpled English/Hindi challans, purchase orders, and GST invoices on an Android smartphone to run local 3-way reconciliation, flag quantity/rate mismatches, track statutory **MSMED Act payment deadlines** (counted from delivery: 15 days with no written agreement, at most 45 days if agreed in writing), and export reconciled batches to a laptop dashboard via Office Kit / local bridge.
 
 ---
 
@@ -19,7 +19,7 @@ KhataSync runs **100% offline on-device** (Airplane Mode ready). Indian MSMEs sn
 [LiteRT-LM On-Device LLM (Gemma 4 E2B / Qwen 2.5)]  ──► Structured JSON Extraction
         │
         ▼
-[Deterministic 3-Way Matcher + MSMED 45-Day Engine]  ──► PO vs. Challan vs. GST Invoice
+[Deterministic 3-Way Matcher + MSMED Pay-by Engine]  ──► PO vs. Challan vs. GST Invoice
         │
         ├──► On-Phone Alerts (WhatsApp/Legal Reminder Drafts + Thermal/Latency HUD)
         └──► Office Kit / Local Bridge ──► Tally / TReDS CSV & JSON Batch Sync
@@ -40,7 +40,7 @@ KhataSync/
 │           ├── data/Models.kt            # Invoice, PO, Challan, Reconciliation & Telemetry models
 │           ├── ocr/VernacularOcrEngine.kt# Bundled Latin + Devanagari offline OCR
 │           ├── ai/LocalLlmEngine.kt      # LiteRT-LM Engine wrapper + fallback regex parser
-│           ├── domain/ReconciliationEngine.kt # 3-Way Matcher & MSMED 45-Day Shield
+│           ├── domain/ReconciliationEngine.kt # 3-Way Matcher & MSMED pay-by clock
 │           ├── telemetry/DeviceTelemetryMonitor.kt # Thermal, battery, and inference latency HUD
 │           └── bridge/OfficeKitExporter.kt # CSV/JSON export & local companion bridge client
 ├── gradle/libs.versions.toml             # Centralized Dec 2026 dependency versions
