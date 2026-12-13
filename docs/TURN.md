@@ -1,12 +1,13 @@
 # Turn baton
 Next: BUILDER
-Card: T0
+Card: F1 (demo screens, frontend only)
+Spec: docs/FRONTEND_PLAN.md
 PR: -
 Directions:
-- Read docs/PLAN.md, card T0. Get `./gradlew :app:testDebugUnitTest :app:assembleDebug` passing from KhataSync-starter/KhataSync/.
-- Deadline: merged by 14 Dec noon (cut line).
+- Follow docs/FRONTEND_PLAN.md exactly. Layout and frontend only until 15 Dec: no logic, no Gradle changes.
+- Clock screen (3) first. All screens by 14 Dec evening.
 
 ## Log
 | Date | Card | Who | Result | PR |
 |---|---|---|---|---|
-| 2026-12-13 | Plan | Opus (planner) | PLAN.md + TURN.md added | - |
+| 2026-12-13 | F1 | Opus (planner) | Frontend spec added | - |
