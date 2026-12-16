@@ -1,0 +1,17 @@
+{
+  "version": "2026-12-16",
+  "msmed": {
+    "no_agreement_days": 15,
+    "max_agreed_days": 45,
+    "objection_window_days": 15,
+    "interest_multiple_of_bank_rate": 3,
+    "rbi_bank_rate": 0.0625,
+    "rbi_bank_rate_note": "RBI Bank Rate 6.25% after the MPC decision of 4 Dec 2026 (repo 6.00%). Update when RBI changes it.",
+    "day_count": "Period counted from the day after acceptance (General Clauses Act s.9). Confirm with a CA."
+  },
+  "sources": {
+    "msmed_act": "https://dcmsme.gov.in/old/MSMED2006.pdf",
+    "sec_43bh": "https://cleartax.in/s/section-43bh-of-income-tax-act",
+    "rbi_bank_rate": "https://www.rbi.org.in/scripts/FS_PressRelease.aspx?prid=64116"
+  }
+}
