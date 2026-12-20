@@ -103,7 +103,7 @@ credit/                       This folder: the credit prototype (Python, FastAPI
     models.py, train.py       Training, caching and metrics
     api.py                    API and demo screen
   static/index.html           Demo screen
-  tests/                      25 tests, including the KhataSync golden case
+  tests/                      27 tests, including the KhataSync golden case
 KhataSync-starter/            The KhataSync Android app and laptop companion (Kotlin); see the top-level README
 docs/archive/paytm-hackathon-2026/
                               Case study, one-page idea and deck from the Dec 2026 Paytm hackathon entry

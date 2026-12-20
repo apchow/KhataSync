@@ -64,4 +64,12 @@ class DueDateCalculatorTest {
         assertEquals(delivery, clock.acceptanceDate)
         assertEquals(LocalDate.parse("2026-11-06"), clock.payBy)
     }
+
+    @Test
+    fun supplierOutsideTheAct_usesAgreedTermsUncapped() {
+        val clock = DueDateCalculator.compute(deliveryDate = delivery, writtenCreditDays = 60, statuteApplies = false)
+        assertEquals(LocalDate.parse("2026-12-21"), clock.payBy)
+        assertNull(clock.appointedDay)
+        assertTrue(!clock.statuteApplies)
+    }
 }

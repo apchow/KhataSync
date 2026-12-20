@@ -71,3 +71,22 @@ def test_overdue_mse_bill_flags_43bh():
 def test_trading_only_supplier_is_outside_the_statute():
     p = Party(name="X", category=Category.SMALL, activity=clock.Activity.TRADING_ONLY)
     assert not p.statute_applies
+
+
+def test_43bh_turns_on_the_year_end_not_just_the_pay_by_date():
+    p = original()  # invoice 24 Oct 2026, pay by 6 Nov 2026, FY 2026-27
+    a = clock.analyse(p, date(2026, 11, 1))
+    assert a.sec_43bh == "DUE_BEFORE_YEAR_END" and a.sec_43bh_act_by == date(2027, 3, 31)
+    a = clock.analyse(p, date(2026, 12, 20))
+    assert a.sec_43bh == "LATE_PAY_BEFORE_YEAR_END" and a.at_risk_43bh
+    assert clock.analyse(p, date(2027, 4, 2)).sec_43bh == "DEFERRED"
+    assert clock.analyse(p.model_copy(update={"paid_on": date(2027, 1, 10)}), date(2027, 2, 1)).sec_43bh == "PAID_LATE_SAME_YEAR"
+    assert clock.analyse(p.model_copy(update={"paid_on": date(2027, 4, 15)}), date(2027, 5, 1)).sec_43bh == "PAID_LATE_DEFERRED"
+
+
+def test_43bh_pay_by_after_year_end_is_on_track():
+    status, act_by = clock.sec_43bh_status(clock.Direction.PURCHASE, True, date(2027, 3, 20),
+                                           date(2027, 4, 19), None, date(2027, 3, 25))
+    assert status == "ON_TRACK" and act_by == date(2027, 4, 19)
+    assert clock.sec_43bh_status(clock.Direction.SALE, True, date(2027, 3, 20), date(2027, 4, 19),
+                                 None, date(2027, 3, 25))[0] == "NOT_APPLICABLE"
