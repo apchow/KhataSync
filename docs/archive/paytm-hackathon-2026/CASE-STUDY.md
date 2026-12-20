@@ -25,7 +25,7 @@ The prototype in this repository runs end to end on synthetic data: bill check, 
 
 ## 3. The legal clock
 
-The clock is the backbone of the product, so it is plain code with cited rules (`paytm-credit/paytmkhata/rules.json`), not a model's guess.
+The clock is the backbone of the product, so it is plain code with cited rules (`credit/khatacredit/rules.json`), not a model's guess.
 
 | Rule | Source | In the code |
 |---|---|---|
@@ -144,5 +144,5 @@ The out-of-time test includes shocks the model never saw in training, which is t
 | 30-day settlement forecast with uncertainty band | Built, backtested on synthetic data |
 | Repayment model and bill-sized offer | Built, tested out of time on synthetic data |
 | Explanations in English, Hindi and Kannada | Built |
-| Web demo and API | Built (`paytm-credit/`) |
+| Web demo and API | Built (`credit/`) |
 | Partner lender integration, KFS, UPI AutoPay | Not built; needs a partner |

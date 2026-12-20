@@ -1,6 +1,6 @@
 """Synthetic merchant settlement data.
 
-Paytm's real input would be each merchant's daily QR/Soundbox settlements.
+The real input would be each merchant's daily UPI QR settlements, used with consent.
 For the prototype we generate a seeded, realistic-looking panel instead:
 weekly rhythm by shop type, a salary-week bump at the start of each month,
 festival peaks, slow trends, closed days and noise. Every number here is
@@ -116,7 +116,7 @@ def _series(m: Merchant, start: date, days: int, rng: np.random.Generator) -> pd
 def generate(n_merchants: int = 240, seed: int = 7):
     """Return (merchants, history, future).
 
-    history: HISTORY_DAYS of settlements ending yesterday (what Paytm sees today).
+    history: HISTORY_DAYS of settlements ending yesterday (what the payments app sees today).
     future: the next FUTURE_DAYS (what actually happens; used only to label training data).
     """
     rng = np.random.default_rng(seed)

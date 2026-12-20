@@ -91,11 +91,11 @@ Implemented in [`ReconciliationEngine.kt`](KhataSync-starter/KhataSync/app/src/m
 
 > Interest figures are estimates to help a buyer plan payment. They are not legal advice.
 
-## KhataSync for Paytm (credit module)
+## KhataSync Credit (credit module)
 
-[`paytm-credit/`](paytm-credit) is a web prototype built on the same bill check for the Paytm Build for India AI Hackathon (Credit theme). It adds the MSMED pay-by clock with Sec 16 interest at 3× the RBI Bank Rate, a 43B(h) flag, a 30-day forecast of a shop's Paytm QR settlements, and a bill-sized credit offer that a partner lender would pay to the supplier. It runs with Python and FastAPI and has 25 tests. Run steps, a demo script and the API are in [`paytm-credit/README.md`](paytm-credit/README.md).
+[`credit/`](credit) is a web prototype built on the same bill check. It adds the MSMED pay-by clock with Sec 16 interest at 3× the RBI Bank Rate, a 43B(h) flag, a 30-day forecast of a shop's UPI QR settlements, and a bill-sized credit offer that a partner lender would pay to the supplier. It runs with Python and FastAPI and has 25 tests. Run steps, a demo script and the API are in [`credit/README.md`](credit/README.md).
 
-The pitch material is in `docs/`: [`CASE-STUDY.md`](docs/CASE-STUDY.md), [`IDEA-one-page.md`](docs/IDEA-one-page.md) and the deck ([PPTX](docs/KhataSync-for-Paytm-deck.pptx), [PDF](docs/KhataSync-for-Paytm-deck.pdf)).
+It was first built for the Paytm Build for India AI Hackathon in December 2026. The case study, one-page idea and deck from that entry are kept in [`docs/archive/paytm-hackathon-2026/`](docs/archive/paytm-hackathon-2026).
 
 ## Project status
 

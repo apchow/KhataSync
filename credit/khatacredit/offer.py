@@ -1,8 +1,8 @@
 """Turn a bill and a forecast into a decision: pay it yourself, a credit offer, or a smaller one.
 
 Pricing here is illustrative. In the real product the partner NBFC sets the
-rate, underwrites and books the loan, and shows a Key Fact Statement; Paytm
-acts as the lending service provider.
+rate, underwrites and books the loan, and shows a Key Fact Statement; the payments app that
+shows the offer acts as the lending service provider.
 """
 
 from __future__ import annotations

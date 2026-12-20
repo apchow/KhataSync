@@ -3,8 +3,8 @@ import json
 from datetime import date
 from pathlib import Path
 
-from paytmkhata import clock
-from paytmkhata.clock import Category, Document, LineItem, Party, Purchase
+from khatacredit import clock
+from khatacredit.clock import Category, Document, LineItem, Party, Purchase
 
 SAMPLE = Path(__file__).resolve().parents[2] / "KhataSync-starter/KhataSync/sample-data/sample_bills.json"
 
