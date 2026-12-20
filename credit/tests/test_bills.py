@@ -1,4 +1,4 @@
-from paytmkhata import bills, samples
+from khatacredit import bills, samples
 
 
 def test_gstin_checksum_roundtrip():

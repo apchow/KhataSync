@@ -1,4 +1,4 @@
-"""python -m paytmkhata.train : retrain the models and print their test metrics."""
+"""python -m khatacredit.train : retrain the models and print their test metrics."""
 
 import json
 

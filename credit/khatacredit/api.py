@@ -1,6 +1,6 @@
 """FastAPI service and demo screen.
 
-Run:  uvicorn paytmkhata.api:app --port 8000   then open http://localhost:8000
+Run:  uvicorn khatacredit.api:app --port 8000   then open http://localhost:8000
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from .clock import Category, Direction, Document, Party, Purchase
 from .data import TODAY
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
-app = FastAPI(title="KhataSync for Paytm", version="0.1.0")
+app = FastAPI(title="KhataSync Credit", version="0.1.0")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 _bundle: Optional[models.Bundle] = None
@@ -102,7 +102,7 @@ def analyze(req: AnalyzeRequest):
         "objection_draft": (clock.draft_objection(p, a, p.objection_raised or TODAY)
                             if a.discrepancies else None),
         "reminder": clock.draft_reminder(p, a, "hi" if req.lang == "hi" else "en",
-                                         payment_link="paytm.me/your-shop" if p.direction == Direction.SALE else None),
+                                         payment_link="yourshop@upi" if p.direction == Direction.SALE else None),
         "history": [{"date": d.isoformat(), "value": round(float(v))}
                     for d, v in s[s.index >= TODAY - timedelta(days=42)].items()],
         "decision": None,

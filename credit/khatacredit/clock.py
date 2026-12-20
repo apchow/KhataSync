@@ -2,7 +2,7 @@
 the written objection and the reminder.
 
 Same rules as `DueDateCalculator.kt` and `ReconciliationEngine.kt` in the Android
-app, so the phone and the Paytm service give the same dates. The rule values
+app, so the phone and the credit service give the same dates. The rule values
 live in `rules.json`, so a change in the law or the bank rate is a data update.
 """
 

@@ -2,7 +2,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from paytmkhata.api import app
+from khatacredit.api import app
 
 client = TestClient(app)
 
