@@ -8,7 +8,6 @@ import com.khatasync.data.ReconciliationResult
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
-import kotlin.math.pow
 
 /**
  * Deterministic 3-Way Matcher (PO vs. Delivery Challan vs. GST Invoice)
@@ -16,9 +15,6 @@ import kotlin.math.pow
  * delivery (see [DueDateCalculator]), not from the invoice date.
  */
 object ReconciliationEngine {
-
-    // Section 16: Compound interest with monthly rests at 3x RBI Bank Rate (~6.75% -> ~20.25% p.a.)
-    private const val STATUTORY_ANNUAL_RATE = 0.2025
 
     fun reconcileThreeWay(
         po: BillDocument,
@@ -74,7 +70,8 @@ object ReconciliationEngine {
             deliveryDate = deliveryDate,
             writtenCreditDays = invoice.writtenCreditDays ?: po.writtenCreditDays,
             objectionRaised = parse(invoice.objectionRaisedIso),
-            objectionResolved = parse(invoice.objectionResolvedIso)
+            objectionResolved = parse(invoice.objectionResolvedIso),
+            statuteApplies = invoice.msmedApplies
         )
 
         val daysElapsed = clock.acceptanceDate?.let { ChronoUnit.DAYS.between(it, today).coerceAtLeast(0L) } ?: 0L
@@ -82,17 +79,24 @@ object ReconciliationEngine {
         val daysRemaining = clock.payBy?.let { ChronoUnit.DAYS.between(today, it) } ?: clock.periodDays
         val daysOverdue = -daysRemaining
 
-        val interestInr = if (!invoice.isPaid && daysOverdue > 0) {
-            val overdueMonths = daysOverdue / 30.0
-            val monthlyRate = STATUTORY_ANNUAL_RATE / 12.0
-            invoice.declaredTotalInr * ((1.0 + monthlyRate).pow(overdueMonths) - 1.0)
+        // Section 16 interest: only for covered suppliers, from the day after pay-by (rate in [MsmedRules]).
+        val isPaid = invoice.isPaid || invoice.paidOnIso != null
+        val interestInr = if (!isPaid && clock.statuteApplies) {
+            MsmedRules.interestInr(invoice.declaredTotalInr, daysOverdue)
         } else {
             0.0
         }
 
+        val payable = if (discrepancies.isEmpty()) invoice.declaredTotalInr else DisputeDesk.acceptedAmountInr(po, challan, invoice)
+        val payableTaxable = if (discrepancies.isEmpty()) {
+            invoice.items.sumOf { it.quantity * it.unitPriceInr }
+        } else {
+            DisputeDesk.acceptedTaxableInr(po, challan, invoice)
+        }
+
         val severity = when {
             discrepancies.isNotEmpty() -> MatchSeverity.DISCREPANCY
-            !invoice.isPaid && daysRemaining <= 5 -> MatchSeverity.WARNING
+            !isPaid && daysRemaining <= 5 -> MatchSeverity.WARNING
             else -> MatchSeverity.MATCHED
         }
 
@@ -114,9 +118,18 @@ object ReconciliationEngine {
             deliveryDateIso = deliveryDate.toString(),
             acceptanceDateIso = clock.acceptanceDate?.toString(),
             payByIso = clock.payBy?.toString(),
-            clockBasis = clock.basis
+            clockBasis = clock.basis,
+            invoiceDateIso = invoice.issueDateIso,
+            isPaid = isPaid,
+            paidOnIso = invoice.paidOnIso,
+            statuteApplies = clock.statuteApplies,
+            payableInr = round2(payable),
+            disputedInr = round2(invoice.declaredTotalInr - payable),
+            payableTaxableInr = round2(payableTaxable)
         )
     }
+
+    private fun round2(x: Double): Double = Math.round(x * 100.0) / 100.0
 
     /**
      * SALE: the user is the supplier, so the message goes to the buyer and asks for payment.

@@ -195,6 +195,36 @@ def accepted_amount(po: Optional[Document], challan: Optional[Document], invoice
     return round(total, 2)
 
 
+def financial_year_end(d: date) -> date:
+    """31 March that ends the Indian financial year containing d."""
+    end = date(d.year, 3, 31)
+    return end if d <= end else date(d.year + 1, 3, 31)
+
+
+def sec_43bh_status(direction: Direction, statute_applies: bool, booked_on: date, pay_by: Optional[date],
+                    paid_on: Optional[date], today: date) -> tuple[str, Optional[date]]:
+    """Section 43B(h) for the buyer, same rules as Section43BhCalculator.kt.
+
+    A late payment to a micro or small supplier is deducted only in the year it is paid, so the
+    question is whether the bill will still be unpaid and late on 31 March. Returns (status, act_by):
+    act_by is the last day to pay and keep the expense in the year of purchase.
+    """
+    if direction == Direction.SALE or not statute_applies or pay_by is None:
+        return "NOT_APPLICABLE", None
+    year_end = financial_year_end(booked_on)
+    if paid_on is not None:
+        if paid_on <= pay_by:
+            return "PAID_ON_TIME", None
+        return ("PAID_LATE_SAME_YEAR", None) if paid_on <= year_end else ("PAID_LATE_DEFERRED", None)
+    if pay_by > year_end:
+        return ("ON_TRACK", pay_by) if today <= pay_by else ("DEFERRED", None)
+    if today <= pay_by:
+        return "DUE_BEFORE_YEAR_END", year_end
+    if today <= year_end:
+        return "LATE_PAY_BEFORE_YEAR_END", year_end
+    return "DEFERRED", None
+
+
 class Analysis(BaseModel):
     discrepancies: list[Discrepancy]
     disputed_amount: float
@@ -203,6 +233,8 @@ class Analysis(BaseModel):
     days_left: Optional[int]
     interest_so_far: float
     at_risk_43bh: bool
+    sec_43bh: str = "NOT_APPLICABLE"  # see sec_43bh_status
+    sec_43bh_act_by: Optional[date] = None
 
 
 def analyse(p: Purchase, today: date) -> Analysis:
@@ -214,11 +246,14 @@ def analyse(p: Purchase, today: date) -> Analysis:
     days_left = (clock.pay_by - today).days if clock.pay_by else None
     unpaid = p.paid_on is None
     interest = statutory_interest(payable, clock.pay_by, today) if (clock.statute_applies and unpaid) else 0.0
+    tax_status, act_by = sec_43bh_status(p.direction, clock.statute_applies, p.invoice.issue_date,
+                                         clock.pay_by, p.paid_on, today)
     return Analysis(discrepancies=disc, disputed_amount=round(p.invoice.declared_total - payable, 2),
                     payable=payable, clock=clock, days_left=days_left,
                     interest_so_far=round(interest, 2),
                     at_risk_43bh=bool(clock.statute_applies and unpaid and days_left is not None and days_left < 0
-                                      and p.direction == Direction.PURCHASE))
+                                      and p.direction == Direction.PURCHASE),
+                    sec_43bh=tax_status, sec_43bh_act_by=act_by)
 
 
 def _d(x: Optional[date]) -> str:

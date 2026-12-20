@@ -41,6 +41,7 @@ Cloud tools exist, but many shop floors, godowns and trade markets have poor sig
 | **Understand** | An on-device language model turns the OCR text into structured JSON (vendor, GSTIN, items, totals) | On the phone |
 | **Match** | A deterministic 3-way matcher compares PO vs challan vs invoice and flags quantity, rate and total mismatches with the rupee impact | On the phone |
 | **Shield** | Counts days since invoice, shows days left on the 45-day MSMED limit, estimates statutory interest once overdue | On the phone |
+| **Past day 45** | Checks each bill against the 31 March year-end for Section 43B(h), plans which suppliers to pay first with the cash on hand, groups unpaid bills into ageing buckets, and drafts the written objection and debit note for a disputed bill | On the phone |
 | **Nudge** | Drafts a polite WhatsApp reminder for the supplier | On the phone |
 | **Export** | Pushes the reconciled batch to a laptop over USB as Tally/TReDS-style CSV and JSON | Phone to laptop, no internet |
 
@@ -86,14 +87,39 @@ No step needs the internet. OCR models are bundled in the app, and the language 
 Implemented in [`ReconciliationEngine.kt`](KhataSync-starter/KhataSync/app/src/main/java/com/khatasync/domain/ReconciliationEngine.kt):
 
 - Pay-by date: **15 days** from acceptance with no written agreement, or the agreed period capped at **45 days** with one. A written objection within 15 days of delivery moves the clock (see [`DueDateCalculator.kt`](KhataSync-starter/KhataSync/app/src/main/java/com/khatasync/domain/DueDateCalculator.kt)).
-- Overdue interest: compounded monthly at **3 × the RBI bank rate**, taken as about 20.25% a year (a constant in the code, to be updated if the bank rate changes).
+- Overdue interest: compounded monthly at **3 × the RBI bank rate**. The bank rate is 6.25% after the RBI's December 2026 hike, so the rate is 18.75% a year. It is one constant in [`MsmedRules.kt`](KhataSync-starter/KhataSync/app/src/main/java/com/khatasync/domain/MsmedRules.kt), shared with `credit/khatacredit/rules.json`.
+- Interest is charged on the amount you actually owe: when a bill has a mismatch, the accepted amount (received quantity at the lower of PO and challan rate) is used, not the invoice total.
+- Suppliers outside the Act (medium enterprises, unregistered suppliers, or trading-only firms) get their agreed terms with no 45-day cap and no statutory interest.
 - Status: `MATCHED`, `WARNING` (5 days or fewer left) or `DISCREPANCY` (any mismatch).
 
 > Interest figures are estimates to help a buyer plan payment. They are not legal advice.
 
+### Beyond the 45-day limit
+
+The 45-day timer answers "when must I pay this bill?". These four checks answer what happens after that, all as plain code in `domain/` with tests:
+
+| Check | What it tells the shop owner | Code |
+|---|---|---|
+| **Section 43B(h) year-end** | A late payment to a micro or small supplier can be deducted from business income only in the year it is paid. Each bill gets a status (on track, pay before 31 March, late but still fixable before 31 March, or deferred to next year) and the amount of expense at risk. | [`Section43BhCalculator.kt`](KhataSync-starter/KhataSync/app/src/main/java/com/khatasync/domain/Section43BhCalculator.kt) |
+| **Payment plan** | Given the cash on hand, which bills to pay first: bills that save the 43B(h) deduction, then bills already earning interest, then bills due within a week. Shows the interest avoided and any shortfall. | [`PaymentPlanner.kt`](KhataSync-starter/KhataSync/app/src/main/java/com/khatasync/domain/PaymentPlanner.kt) |
+| **Ageing buckets** | Unpaid bills per supplier split into not due, 1 to 30, 31 to 60, 61 to 90 and over 90 days late, with a CSV export. | [`AgeingReport.kt`](KhataSync-starter/KhataSync/app/src/main/java/com/khatasync/domain/AgeingReport.kt) |
+| **Dispute desk** | The amount you accept, the last day to object in writing (15 days from delivery), a draft objection letter and debit-note lines for short supply and rate differences. | [`DisputeDesk.kt`](KhataSync-starter/KhataSync/app/src/main/java/com/khatasync/domain/DisputeDesk.kt) |
+
+The same year-end status is in the credit module as `sec_43bh` and `sec_43bh_act_by` on each analysed bill.
+
+### Running the rule tests without Android Studio
+
+[`domain-jvm/`](KhataSync-starter/KhataSync/domain-jvm) compiles the app's `data` and `domain` packages as a plain Kotlin JVM project, so the rules can be tested on any machine with JDK 17+ and Gradle 8.11+:
+
+```bash
+gradle -p KhataSync-starter/KhataSync/domain-jvm test
+```
+
+GitHub Actions runs these tests and the `credit` tests on every push and pull request.
+
 ## KhataSync Credit (credit module)
 
-[`credit/`](credit) is a web prototype built on the same bill check. It adds the MSMED pay-by clock with Sec 16 interest at 3× the RBI Bank Rate, a 43B(h) flag, a 30-day forecast of a shop's UPI QR settlements, and a bill-sized credit offer that a partner lender would pay to the supplier. It runs with Python and FastAPI and has 25 tests. Run steps, a demo script and the API are in [`credit/README.md`](credit/README.md).
+[`credit/`](credit) is a web prototype built on the same bill check. It adds the MSMED pay-by clock with Sec 16 interest at 3× the RBI Bank Rate, a 43B(h) flag, a 30-day forecast of a shop's UPI QR settlements, and a bill-sized credit offer that a partner lender would pay to the supplier. It runs with Python and FastAPI and has 27 tests. Run steps, a demo script and the API are in [`credit/README.md`](credit/README.md).
 
 It was first built for the Paytm Build for India AI Hackathon in December 2026. The case study, one-page idea and deck from that entry are kept in [`docs/archive/paytm-hackathon-2026/`](docs/archive/paytm-hackathon-2026).
 
@@ -105,6 +131,7 @@ This is a hackathon build. Here is what runs today and what is still to do.
 |---|---|
 | 3-way matcher (quantity, rate, invoice total) | Working |
 | MSMED 45-day timer and interest estimate | Working |
+| 43B(h) year-end check, payment planner, ageing buckets, dispute desk | Working in the domain code with tests; not yet shown on a screen |
 | WhatsApp reminder drafts (overdue and upcoming) | Working |
 | Dual-script OCR engine (Latin + Devanagari, bundled) | Working, in code |
 | Device telemetry HUD (thermal state, battery temperature, latencies) | Working |
@@ -126,8 +153,13 @@ KhataSync-starter/KhataSync/
 │   ├── ocr/VernacularOcrEngine.kt      # Offline Latin + Devanagari OCR
 │   ├── ai/LocalLlmEngine.kt            # LiteRT-LM wrapper + regex fallback
 │   ├── domain/ReconciliationEngine.kt  # 3-way matcher + MSMED 45-day engine
+│   ├── domain/Section43BhCalculator.kt # 31 March deduction check
+│   ├── domain/PaymentPlanner.kt        # who to pay first with the cash you have
+│   ├── domain/AgeingReport.kt          # ageing buckets per supplier
+│   ├── domain/DisputeDesk.kt           # objection window, letter, debit note
 │   ├── telemetry/DeviceTelemetryMonitor.kt
 │   └── bridge/OfficeKitExporter.kt     # CSV export + push to laptop
+├── domain-jvm/                         # JVM build that runs the domain tests without Android
 ├── office-kit-companion/               # Flask server that receives batches over USB
 ├── sample-data/sample_bills.json       # PO + challan + invoice test scenario
 ├── scripts/push_model.sh               # adb helper to push the model file
@@ -191,6 +223,7 @@ Tap **Sync Batch to Office Kit Companion** in the app. The laptop writes a times
 4. Correction screen so users can fix OCR mistakes before reconciling.
 5. Persist bills in local storage and track many invoices per supplier.
 6. Support for more Indian scripts and languages.
+7. Screens for the year-end check, payment plan, ageing buckets and dispute letter (the rules are done).
 
 ## Tech stack
 

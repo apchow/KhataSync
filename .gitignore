@@ -35,3 +35,7 @@ exports/
 
 # credit module
 credit/.cache/
+
+# Standalone JVM build of the domain rules
+KhataSync-starter/KhataSync/domain-jvm/build/
+.kotlin/
