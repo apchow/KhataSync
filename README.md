@@ -28,7 +28,7 @@ A small trader or manufacturer in India gets three papers for every purchase:
 
 These are often crumpled, handwritten, or in Hindi and English on the same page. Matching them by hand is slow, so mismatches slip through: billed for 100 boxes, received 95; priced at ₹42, invoiced at ₹45. The shop pays the invoice and never recovers the difference.
 
-There is a second, quieter problem. Under the **MSMED Act, 2006**, a buyer must pay a registered micro or small enterprise within **45 days**, or owe compound interest on the delay. Tracking that by memory means either paying late and owing interest, or paying too early and losing working capital.
+There is a second, quieter problem. Under the **MSMED Act, 2006**, a buyer must pay a registered micro or small enterprise within **15 days** of accepting the goods, or within the agreed period when there is a written agreement (never more than **45 days**), or owe compound interest on the delay. Tracking that by memory means either paying late and owing interest, or paying too early and losing working capital.
 
 Cloud tools exist, but many shop floors, godowns and trade markets have poor signal, and owners are rightly cautious about uploading their books.
 
@@ -85,11 +85,17 @@ No step needs the internet. OCR models are bundled in the app, and the language 
 
 Implemented in [`ReconciliationEngine.kt`](KhataSync-starter/KhataSync/app/src/main/java/com/khatasync/domain/ReconciliationEngine.kt):
 
-- Credit period: **45 days** from the invoice date.
+- Pay-by date: **15 days** from acceptance with no written agreement, or the agreed period capped at **45 days** with one. A written objection within 15 days of delivery moves the clock (see [`DueDateCalculator.kt`](KhataSync-starter/KhataSync/app/src/main/java/com/khatasync/domain/DueDateCalculator.kt)).
 - Overdue interest: compounded monthly at **3 × the RBI bank rate**, taken as about 20.25% a year (a constant in the code, to be updated if the bank rate changes).
 - Status: `MATCHED`, `WARNING` (5 days or fewer left) or `DISCREPANCY` (any mismatch).
 
 > Interest figures are estimates to help a buyer plan payment. They are not legal advice.
+
+## KhataSync for Paytm (credit module)
+
+[`paytm-credit/`](paytm-credit) is a web prototype built on the same bill check for the Paytm Build for India AI Hackathon (Credit theme). It adds the MSMED pay-by clock with Sec 16 interest at 3× the RBI Bank Rate, a 43B(h) flag, a 30-day forecast of a shop's Paytm QR settlements, and a bill-sized credit offer that a partner lender would pay to the supplier. It runs with Python and FastAPI and has 25 tests. Run steps, a demo script and the API are in [`paytm-credit/README.md`](paytm-credit/README.md).
+
+The pitch material is in `docs/`: [`CASE-STUDY.md`](docs/CASE-STUDY.md), [`IDEA-one-page.md`](docs/IDEA-one-page.md) and the deck ([PPTX](docs/KhataSync-for-Paytm-deck.pptx), [PDF](docs/KhataSync-for-Paytm-deck.pdf)).
 
 ## Project status
 

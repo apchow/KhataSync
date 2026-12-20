@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KhataSync for Paytm</title>
+<style>
+  :root { --navy:#002e6e; --sky:#00b9f1; --ink:#1b2430; --muted:#5b6675; --line:#dde3ea; --bg:#f4f7fb;
+          --ok:#127a3e; --warn:#a15c00; --bad:#b42318; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--navy); color:#fff; padding:14px 24px; display:flex; flex-wrap:wrap; gap:16px; align-items:center; }
+  header h1 { font-size:20px; margin:0; flex:1 1 260px; }
+  header h1 span { color:var(--sky); }
+  header label { font-size:13px; opacity:.85; }
+  select, textarea, button, input { font:inherit; }
+  header select { margin-left:6px; padding:4px 6px; border-radius:6px; border:0; }
+  main { display:grid; grid-template-columns: 340px 1fr; gap:18px; padding:18px 24px; max-width:1300px; margin:auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .card h2 { font-size:15px; margin:0 0 10px; color:var(--navy); }
+  .scenario { width:100%; text-align:left; border:1px solid var(--line); background:#fff; border-radius:10px; padding:10px; margin-bottom:8px; cursor:pointer; }
+  .scenario.active { border-color:var(--sky); box-shadow:0 0 0 2px #00b9f133; }
+  .scenario b { display:block; font-size:14px; }
+  .scenario small { color:var(--muted); }
+  textarea { width:100%; min-height:130px; border:1px solid var(--line); border-radius:8px; padding:8px; font-family: ui-monospace, monospace; font-size:12px; }
+  .btn { background:var(--sky); color:#fff; border:0; border-radius:8px; padding:8px 14px; cursor:pointer; font-weight:600; }
+  .btn.ghost { background:#fff; color:var(--navy); border:1px solid var(--line); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px; }
+  .facts { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap:10px; }
+  .fact { background:var(--bg); border-radius:8px; padding:10px; }
+  .fact small { color:var(--muted); display:block; font-size:12px; }
+  .fact b { font-size:17px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:6px 4px; border-bottom:1px solid var(--line); }
+  .pill { display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; font-weight:600; }
+  .pill.ok { background:#e5f5ec; color:var(--ok); } .pill.warn { background:#fff3e0; color:var(--warn); } .pill.bad { background:#fdecea; color:var(--bad); }
+  pre { white-space:pre-wrap; background:var(--bg); padding:10px; border-radius:8px; font-size:13px; margin:8px 0 0; }
+  .explain p { font-size:16px; line-height:1.5; margin:6px 0; }
+  .muted { color:var(--muted); font-size:12px; }
+  svg text { font-size:11px; fill:var(--muted); }
+  #status { font-size:13px; color:var(--muted); }
+  .hidden { display:none; }
+  footer { max-width:1300px; margin:0 auto 30px; padding:0 24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>KhataSync <span>for Paytm</span></h1>
+  <label>Shop <select id="merchant"></select></label>
+  <label>Language <select id="lang"><option value="en">English</option><option value="hi">हिन्दी</option><option value="kn">ಕನ್ನಡ</option></select></label>
+  <span id="status">Loading models…</span>
+</header>
+<main>
+  <section>
+    <div class="card">
+      <h2>1. Pick a bill</h2>
+      <div id="scenarios"></div>
+    </div>
+    <div class="card">
+      <h2>Or paste a bill's text</h2>
+      <div class="row" id="textSamples"></div>
+      <textarea id="billText" placeholder="Paste the text of a supplier invoice"></textarea>
+      <div class="row">
+        <button class="btn" id="readText">Read bill</button>
+        <label class="btn ghost" id="photoLabel">Photo<input type="file" id="photo" accept="image/*" class="hidden"></label>
+      </div>
+      <p class="muted" id="photoNote"></p>
+    </div>
+  </section>
+
+  <section id="results" class="hidden">
+    <div class="card" id="checkCard">
+      <h2>2. Bill check <span id="matchPill"></span></h2>
+      <div id="supplierLine" class="muted"></div>
+      <div id="discrepancies"></div>
+      <div class="row" id="objectionRow">
+        <label><input type="checkbox" id="objection"> Raise a written objection (supplier fixes it later)</label>
+      </div>
+      <details id="objDetails"><summary>Objection letter</summary><pre id="objectionDraft"></pre></details>
+    </div>
+
+    <div class="card">
+      <h2>3. Legal pay-by date</h2>
+      <div class="facts" id="clockFacts"></div>
+      <p class="muted" id="clockBasis"></p>
+    </div>
+
+    <div class="card" id="cashCard">
+      <h2>4. Cash forecast from QR settlements</h2>
+      <div id="chart"></div>
+      <p class="muted">Daily settlements: last 6 weeks (dark line) and the next 30 days, median with a 10–90% band. Dashed line: pay-by date.</p>
+    </div>
+
+    <div class="card" id="decisionCard">
+      <h2>5. How this bill gets paid on time</h2>
+      <div class="explain" id="explanation"></div>
+      <div class="facts" id="offerFacts"></div>
+      <details><summary>All tenures the model tried</summary><table id="options"></table></details>
+      <p class="muted">Illustrative pricing. In the product a partner NBFC underwrites, sets the rate and shows a Key Fact Statement; Paytm is the lending service provider. The lender pays the supplier directly.</p>
+    </div>
+
+    <div class="card" id="reminderCard">
+      <h2>Reminder</h2>
+      <pre id="reminder"></pre>
+      <div class="row"><button class="btn ghost" id="copyReminder">Copy</button></div>
+    </div>
+  </section>
+</main>
+<footer class="card">
+  <h2>How good are the models? (synthetic data)</h2>
+  <div class="facts" id="metrics"></div>
+  <p class="muted">All shops and settlements are synthetic. Forecast: backtest on the last 30 days, compared with a same-weekday baseline. Repayment: out-of-time test on offers made on the demo day, labelled by the next 33 days, which include business shocks the model never saw.</p>
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const inr = (x) => "₹" + Math.round(x).toLocaleString("en-IN");
+const fmtDate = (s) => s ? new Date(s + "T00:00:00").toLocaleDateString("en-IN", {day:"numeric", month:"short", year:"numeric"}) : "on hold";
+let META = null, current = {scenario: "boxes", purchase: null};
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.detail || "Request failed");
+  return j;
+}
+
+function fact(label, value, cls) {
+  return `<div class="fact"><small>${label}</small><b class="${cls||""}">${value}</b></div>`;
+}
+
+async function init() {
+  META = await api("/api/meta");
+  $("merchant").innerHTML = META.merchants.map(m =>
+    `<option value="${m.id}">${m.name} (${m.category.replace("_"," ")}, ${m.city}, ~${inr(m.avg_daily)}/day)</option>`).join("");
+  $("scenarios").innerHTML = META.scenarios.map(s =>
+    `<button class="scenario" data-id="${s.id}"><b>${s.title}</b><small>${s.story}</small></button>`).join("");
+  document.querySelectorAll(".scenario").forEach(b => b.onclick = () => { current = {scenario: b.dataset.id, purchase: null}; $("objection").checked = false; run(); });
+  $("textSamples").innerHTML = META.text_bills.map(t => `<button class="btn ghost" data-id="${t.id}">${t.title}</button>`).join("");
+  $("textSamples").querySelectorAll("button").forEach(b => b.onclick = () => { $("billText").value = META.text_bills.find(t => t.id === b.dataset.id).text; });
+  $("photoNote").textContent = META.claude_available ? "Photo reading uses Claude and is billed per photo." : "Photo reading is off: the server has no ANTHROPIC_API_KEY. Paste the text instead.";
+  if (!META.claude_available) $("photoLabel").classList.add("hidden");
+  const fm = META.metrics.forecast_backtest, rm = META.metrics.repayment_out_of_time;
+  $("metrics").innerHTML =
+    fact("Daily forecast error (model vs baseline)", `${(fm.daily_wape_model*100).toFixed(1)}% vs ${(fm.daily_wape_naive*100).toFixed(1)}%`) +
+    fact("30-day total error (model vs baseline)", `${(fm.total30_wape_model*100).toFixed(1)}% vs ${(fm.total30_wape_naive*100).toFixed(1)}%`) +
+    fact("Days inside the 10–90% band", `${(fm.p10_p90_coverage*100).toFixed(0)}%`) +
+    fact("Repayment model AUC", rm.auc.toFixed(3)) +
+    fact("Repaid on time, approved offers", `${(rm.on_time_rate_when_approved*100).toFixed(1)}%`) +
+    fact("Repaid on time, all offers", `${(rm.base_on_time_rate*100).toFixed(1)}%`);
+  $("status").textContent = `Demo day ${fmtDate(META.today)}`;
+  $("merchant").onchange = run; $("lang").onchange = run; $("objection").onchange = run;
+  $("readText").onclick = readText;
+  $("photo").onchange = readPhoto;
+  $("copyReminder").onclick = () => navigator.clipboard.writeText($("reminder").textContent);
+  run();
+}
+
+async function readText() {
+  try {
+    const r = await api("/api/read-text", {text: $("billText").value});
+    current = {scenario: null, purchase: r.purchase, read: r};
+    run();
+  } catch (e) { alert(e.message); }
+}
+
+async function readPhoto(ev) {
+  const file = ev.target.files[0]; if (!file) return;
+  const b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result.split(",")[1]); fr.readAsDataURL(file); });
+  $("status").textContent = "Reading the photo…";
+  try {
+    const r = await api("/api/read-image", {image_b64: b64, media_type: file.type});
+    current = {scenario: null, purchase: r.purchase, read: r};
+    run();
+  } catch (e) { alert(e.message); } finally { $("status").textContent = `Demo day ${fmtDate(META.today)}`; }
+}
+
+async function run() {
+  document.querySelectorAll(".scenario").forEach(b => b.classList.toggle("active", b.dataset.id === current.scenario));
+  const body = {merchant_id: $("merchant").value, lang: $("lang").value, raise_objection: $("objection").checked};
+  if (current.purchase) body.purchase = current.purchase; else body.scenario_id = current.scenario;
+  $("status").textContent = "Working…";
+  let r;
+  try { r = await api("/api/analyze", body); } catch (e) { $("status").textContent = e.message; return; }
+  $("status").textContent = `Demo day ${fmtDate(META.today)}`;
+  $("results").classList.remove("hidden");
+  render(r);
+}
+
+function render(r) {
+  const p = r.purchase, a = r.analysis, c = a.clock, sale = p.direction === "SALE";
+  const sc = META.scenarios.find(s => s.id === current.scenario);
+  $("objectionRow").classList.toggle("hidden", !(sc && sc.has_objection));
+  // Bill check
+  let who = sale ? `Your invoice ${p.invoice.number} to ${p.counterparty}` : `${p.supplier.name}, invoice ${p.invoice.number}`;
+  if (p.supplier.gstin) who += ` · GSTIN ${p.supplier.gstin}`;
+  if (current.read) who += current.read.gstin_valid ? " (checksum OK)" : " (checksum failed: check the GSTIN)";
+  if (p.supplier.udyam_number) who += ` · ${p.supplier.udyam_number}`;
+  $("supplierLine").textContent = who;
+  if (p.challan && p.challan.note) $("supplierLine").textContent += ` · Challan note: ${p.challan.note}`;
+  if (a.discrepancies.length) {
+    $("matchPill").innerHTML = `<span class="pill bad">${a.discrepancies.length} mismatch${a.discrepancies.length>1?"es":""}</span>`;
+    $("discrepancies").innerHTML = `<table><tr><th>What</th><th>Expected</th><th>Billed</th><th>Impact</th></tr>` +
+      a.discrepancies.map(d => `<tr><td>${d.field}</td><td>${d.expected}</td><td>${d.actual}</td><td>${inr(d.impact)}</td></tr>`).join("") +
+      `</table><p>Invoice ${inr(p.invoice.declared_total)}, pay what you received: <b>${inr(a.payable)}</b> (${inr(a.disputed_amount)} disputed).</p>`;
+    $("objDetails").classList.remove("hidden"); $("objectionDraft").textContent = r.objection_draft;
+  } else {
+    $("matchPill").innerHTML = p.challan ? `<span class="pill ok">Order, challan and invoice match</span>` : `<span class="pill warn">Invoice only</span>`;
+    $("discrepancies").innerHTML = current.read ? `<p class="muted">${current.read.assumptions.join(" ")}</p>` : "";
+    $("objDetails").classList.add("hidden");
+  }
+  // Clock
+  const left = a.days_left;
+  const leftTxt = c.acceptance === null ? "Paused" : left < 0 ? `${-left} days late` : `${left} days left`;
+  const leftCls = c.acceptance === null ? "" : left < 0 ? "pill bad" : left <= 5 ? "pill warn" : "pill ok";
+  $("clockFacts").innerHTML = fact("Delivered", fmtDate(c.delivery)) + fact("Accepted", fmtDate(c.acceptance)) +
+    fact("Pay by", fmtDate(c.pay_by)) + fact("Status", `<span class="${leftCls}">${leftTxt}</span>`) +
+    (c.statute_applies ? fact("MSMED interest so far", inr(a.interest_so_far)) : "") +
+    (a.at_risk_43bh ? fact("43B(h)", `<span class="pill bad">Deduction at risk</span>`) : "");
+  $("clockBasis").textContent = c.basis + (c.statute_applies ? ". Planning aid, not tax advice; your CA confirms the 43B(h) effect." : ".");
+  // Decision and forecast
+  const d = r.decision;
+  if (!d) { $("explanation").innerHTML = ""; $("offerFacts").innerHTML = ""; $("options").innerHTML = ""; }
+  $("cashCard").classList.toggle("hidden", !d);
+  $("decisionCard").classList.toggle("hidden", !d && !r.decision_error);
+  if (d) {
+    drawChart(r.history, d.forecast, c.pay_by);
+    $("explanation").innerHTML = d.explanation.map(t => `<p>${t}</p>`).join("");
+    const ch = d.chosen;
+    $("offerFacts").innerHTML = ch ? fact("Lender pays supplier", `${inr(ch.credit)} on ${fmtDate(d.pay_on)}`) +
+      fact("Daily repayment", `${inr(ch.installment)} × ${ch.tenure} days`) + fact("Fee (APR)", `${inr(ch.fee)} (${ch.apr}%)`) +
+      fact("Chance repaid on time", `${(ch.p_on_time*100).toFixed(1)}%`) + fact("You pay from takings", inr(a.payable - ch.credit)) : "";
+    $("options").innerHTML = d.options.length ? `<tr><th>Days</th><th>Credit</th><th>Daily</th><th>On time</th><th>Affordable</th></tr>` +
+      d.options.map(o => `<tr><td>${o.tenure}</td><td>${inr(o.credit)}</td><td>${inr(o.installment)}</td><td>${(o.p_on_time*100).toFixed(1)}%</td><td>${o.affordable?"yes":"no"}</td></tr>`).join("") : "<tr><td>No credit needed.</td></tr>";
+  } else if (r.decision_error) {
+    $("explanation").innerHTML = `<p>${r.decision_error}</p>`; $("offerFacts").innerHTML = ""; $("options").innerHTML = "";
+  }
+  $("reminder").textContent = r.reminder;
+  $("reminderCard").querySelector("h2").textContent = sale ? "Reminder to your buyer (you send it)" : "Note for you";
+}
+
+function drawChart(hist, fc, payBy) {
+  const W = 760, H = 230, L = 50, R = 10, T = 10, B = 26;
+  const pts = hist.map(h => ({d: h.date, v: h.value})), all = pts.length + fc.length;
+  const max = Math.max(...pts.map(p => p.v), ...fc.map(f => f.p90)) * 1.05 || 1;
+  const x = i => L + (W - L - R) * i / (all - 1), y = v => T + (H - T - B) * (1 - v / max);
+  const off = pts.length;
+  const line = (arr, f) => arr.map((p, i) => `${i ? "L" : "M"}${x(i + (f||0)).toFixed(1)},${y(p).toFixed(1)}`).join(" ");
+  const band = fc.map((f, i) => `${i ? "L" : "M"}${x(off+i).toFixed(1)},${y(f.p90).toFixed(1)}`).join(" ") + " " +
+    fc.slice().reverse().map((f, i) => `L${x(off + fc.length - 1 - i).toFixed(1)},${y(f.p10).toFixed(1)}`).join(" ") + " Z";
+  const payIdx = fc.findIndex(f => f.date === payBy);
+  let ticks = "";
+  for (let k = 0; k <= 4; k++) { const v = max * k / 4; ticks += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#eef1f5"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${Math.round(v/1000)}k</text>`; }
+  const dates = [0, off, all - 1].map(i => { const s = i < off ? pts[i].d : fc[i - off].date; return `<text x="${x(i)}" y="${H-8}" text-anchor="middle">${fmtDate(s).replace(/ \d{4}$/, "")}</text>`; }).join("");
+  $("chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Settlement history and forecast">${ticks}
+    <path d="${band}" fill="#00b9f133"/>
+    <path d="${line(pts.map(p => p.v))}" fill="none" stroke="#002e6e" stroke-width="1.6"/>
+    <path d="${line(fc.map(f => f.p50), off)}" fill="none" stroke="#00b9f1" stroke-width="2"/>
+    ${payIdx >= 0 ? `<line x1="${x(off+payIdx)}" x2="${x(off+payIdx)}" y1="${T}" y2="${H-B}" stroke="#b42318" stroke-dasharray="4 3"/><text x="${x(off+payIdx)+4}" y="${T+10}" fill="#b42318">pay by</text>` : ""}
+    ${dates}</svg>`;
+}
+
+init().catch(e => { $("status").textContent = e.message; });
+</script>
+</body>
+</html>

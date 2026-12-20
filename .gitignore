@@ -32,3 +32,6 @@ __pycache__/
 .venv/
 venv/
 exports/
+
+# paytm-credit
+paytm-credit/.cache/
