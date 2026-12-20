@@ -1,132 +1,209 @@
 <div align="center">
 
-# KhataSync for Paytm
+# KhataSync
 
-### Pay every supplier bill by its legal date, with credit when cash falls short.
+### Your phone checks every supplier bill, counts the days, and tells you what to pay. Offline.
 
-*Entry for the Paytm Build for India AI Hackathon, Bengaluru, December 2026. Theme 3: Credit.*
+**Offline vernacular bill reconciliation and a 45-day MSME cashflow shield for Indian small businesses.**
+
+![Platform](https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
+![OCR](https://img.shields.io/badge/OCR-English%20%2B%20Hindi-blue)
+![Mode](https://img.shields.io/badge/works-in%20Airplane%20Mode-success)
+![License](https://img.shields.io/badge/license-MIT-lightgrey)
+
+*Built for the iQOO Builders Cup, FinTech and Commerce track.*
 
 </div>
 
 ---
 
-## In one minute
+## The problem
 
-A small shop on a Paytm QR buys stock on paper. The order, the delivery challan and the GST invoice rarely agree, nobody knows the legal date by which the supplier must be paid, and when a big bill falls due in a slow week the owner pays late or borrows from a moneylender.
+A small trader or manufacturer in India gets three papers for every purchase:
 
-KhataSync for Paytm does four things inside Paytm for Business:
+1. a **Purchase Order** (what they asked for),
+2. a **Delivery Challan** (what actually arrived), and
+3. a **GST Invoice** (what the supplier is charging).
 
-| Step | What it does | Where it is in this repo |
+These are often crumpled, handwritten, or in Hindi and English on the same page. Matching them by hand is slow, so mismatches slip through: billed for 100 boxes, received 95; priced at ₹42, invoiced at ₹45. The shop pays the invoice and never recovers the difference.
+
+There is a second, quieter problem. Under the **MSMED Act, 2006**, a buyer must pay a registered micro or small enterprise within **15 days** of accepting the goods, or within the agreed period when there is a written agreement (never more than **45 days**), or owe compound interest on the delay. Tracking that by memory means either paying late and owing interest, or paying too early and losing working capital.
+
+Cloud tools exist, but many shop floors, godowns and trade markets have poor signal, and owners are rightly cautious about uploading their books.
+
+## What KhataSync does
+
+| Step | What happens | Where it runs |
 |---|---|---|
-| **Read the bill** | Reads the order, challan and invoice (photo or text), checks the GSTIN checksum and Udyam mention, and matches the three. A short delivery or a rate rise becomes a dated written objection. | `paytm-credit/paytmkhata/bills.py`, `clock.py`; Android app in `KhataSync-starter/` |
-| **Set the clock** | Works out the legal pay-by date under the MSMED Act: 15 days from acceptance with no written agreement, at most 45 with one. A timely objection moves acceptance. Shows Section 16 interest and the Section 43B(h) risk once a bill is late. | `clock.py`, `rules.json` |
-| **Forecast cash** | Forecasts the shop's own QR settlements for the next 30 days (median and a 10 to 90% band) and asks whether the bill can be paid on time from takings. | `forecast.py` |
-| **Fund the gap** | If it can't, offers a credit sized to the shortfall on that one bill. The partner lender pays the supplier on the pay-by date; the shop repays a small amount each day. A repayment model only approves offers it expects to be repaid on time 95% of the time or more. | `risk.py`, `offer.py`, `explain.py` |
+| **Snap** | Photograph the PO, challan and invoice with the phone camera | On the phone |
+| **Read** | Bundled ML Kit OCR reads Latin and Devanagari text, so English and Hindi bills both work | On the phone |
+| **Understand** | An on-device language model turns the OCR text into structured JSON (vendor, GSTIN, items, totals) | On the phone |
+| **Match** | A deterministic 3-way matcher compares PO vs challan vs invoice and flags quantity, rate and total mismatches with the rupee impact | On the phone |
+| **Shield** | Counts days since invoice, shows days left on the 45-day MSMED limit, estimates statutory interest once overdue | On the phone |
+| **Nudge** | Drafts a polite WhatsApp reminder for the supplier | On the phone |
+| **Export** | Pushes the reconciled batch to a laptop over USB as Tally/TReDS-style CSV and JSON | Phone to laptop, no internet |
 
-Every result is explained in English, Hindi or Kannada. Sales work too: for a bill the shop raised to its own buyer, it drafts a reminder with the interest owed, the 43B(h) line and a Paytm payment link.
+The matching and interest maths are plain code, not a model's guess, so the same bills always give the same answer and every number can be audited.
 
-**Why it needs AI:** without reading paper bills, forecasting a shop's own settlements and scoring repayment risk per bill, there is no legal clock to keep and no bill-sized offer, only a standard loan form.
+## Worked example (ships in the repo)
 
-## Run the demo
+[`sample-data/sample_bills.json`](KhataSync-starter/KhataSync/sample-data/sample_bills.json) holds one realistic purchase from a packaging supplier:
 
-Needs Python 3.10 or later.
+| | PO-2026-104 | CH-882 (challan) | INV-2026-991 (invoice) |
+|---|---|---|---|
+| Corrugated Boxes 12x12, quantity | 100 | **95** (5 damaged, noted in Hindi) | **100** |
+| Rate per box | ₹42 | ₹42 | **₹45** |
+| Total with 18% GST | ₹4,956 | ₹4,708.20 | ₹5,310 |
 
-```bash
-cd paytm-credit
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-python -m paytmkhata.train          # builds the synthetic data and trains both models, about a minute
-uvicorn paytmkhata.api:app --port 8000
+KhataSync flags two problems on this one invoice:
+
+- **Quantity:** billed 100, received 95. Impact: 5 × ₹45 = **₹225**.
+- **Rate:** PO said ₹42, invoice says ₹45. Impact: 3 × 100 = **₹300**.
+
+The demo screen also shows the invoice 48 days old, so it is 3 days past the 45-day limit and the app shows the estimated statutory interest alongside the mismatches.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A[CameraX capture] --> B[ML Kit OCR<br/>Latin + Devanagari, bundled]
+    B --> C[LiteRT-LM on-device model<br/>structured JSON extraction]
+    B -. no model on device .-> D[Regex fallback parser]
+    C --> E
+    D --> E[Deterministic 3-way matcher<br/>PO vs Challan vs Invoice]
+    E --> F[MSMED 45-day engine<br/>days left + statutory interest]
+    F --> G[Phone UI<br/>mismatches, deadlines, WhatsApp draft]
+    F --> H[Office Kit exporter]
+    H -->|USB: adb reverse tcp:8765| I[Laptop companion<br/>Flask server]
+    I --> J[Tally / TReDS-style CSV + JSON]
 ```
 
-Open http://localhost:8000. If you skip the training step, the first page load trains the models and caches them in `paytm-credit/.cache/`.
+No step needs the internet. OCR models are bundled in the app, and the language model is a file pushed to the device once.
 
-Run the tests:
+### MSMED interest model
 
-```bash
-cd paytm-credit && python -m pytest -q
-```
+Implemented in [`ReconciliationEngine.kt`](KhataSync-starter/KhataSync/app/src/main/java/com/khatasync/domain/ReconciliationEngine.kt):
 
-### Optional: reading bill photos
+- Pay-by date: **15 days** from acceptance with no written agreement, or the agreed period capped at **45 days** with one. A written objection within 15 days of delivery moves the clock (see [`DueDateCalculator.kt`](KhataSync-starter/KhataSync/app/src/main/java/com/khatasync/domain/DueDateCalculator.kt)).
+- Overdue interest: compounded monthly at **3 × the RBI bank rate**, taken as about 20.25% a year (a constant in the code, to be updated if the bank rate changes).
+- Status: `MATCHED`, `WARNING` (5 days or fewer left) or `DISCREPANCY` (any mismatch).
 
-Photo reading uses Claude (`claude-opus-5-5`) through the Anthropic SDK and is billed per photo. It turns on only when the server has an API key:
+> Interest figures are estimates to help a buyer plan payment. They are not legal advice.
 
-```bash
-export ANTHROPIC_API_KEY=...        # or run `ant auth login`
-```
+## KhataSync for Paytm (credit module)
 
-Without a key the Photo button is hidden and everything else works, including the paste-a-bill box, which reads invoice text with rules.
+[`paytm-credit/`](paytm-credit) is a web prototype built on the same bill check for the Paytm Build for India AI Hackathon (Credit theme). It adds the MSMED pay-by clock with Sec 16 interest at 3× the RBI Bank Rate, a 43B(h) flag, a 30-day forecast of a shop's Paytm QR settlements, and a bill-sized credit offer that a partner lender would pay to the supplier. It runs with Python and FastAPI and has 25 tests. Run steps, a demo script and the API are in [`paytm-credit/README.md`](paytm-credit/README.md).
 
-## A three-minute demo script
+The pitch material is in `docs/`: [`CASE-STUDY.md`](docs/CASE-STUDY.md), [`IDEA-one-page.md`](docs/IDEA-one-page.md) and the deck ([PPTX](docs/KhataSync-for-Paytm-deck.pptx), [PDF](docs/KhataSync-for-Paytm-deck.pdf)).
 
-1. **Pick a shop.** The top bar lists 12 synthetic Paytm merchants with their average daily takings. Start with *Sri Lakshmi Stores #0*.
-2. **Box supplier, 3 days left.** Click *Packaging supplier: short delivery and a rate rise* (Shree Balaji Packaging). The bill check shows 2 mismatches (5 boxes short, rate raised from ₹42 to ₹45), so the shop should pay ₹47,082, not ₹53,100. The clock says pay by 19 Dec 2026, 3 days left. The forecast says the shop can set aside about ₹5,000 from its takings by then, so the offer is: the lender pays the supplier ₹42,100 on 19 Dec and the shop repays about ₹2,000 a day for 21 days.
-3. **Raise the objection.** Tick *Raise a written objection*. Acceptance moves to the day the objection was resolved, the pay-by date moves to 28 Dec, the shop can cover more itself, and the credit shrinks to ₹26,100 over 14 days. The objection letter is ready to send.
-4. **Switch language.** Pick हिन्दी or ಕನ್ನಡ. The explanation is rewritten for the owner.
-5. **Distributor bill.** *FMCG distributor (trader)*: a trading-only distributor is outside the MSMED Act, so the clock uses the agreed 12 days and shows no statutory interest.
-6. **Your own sale.** *Your own invoice to a bigger buyer* is a bill the shop raised to Metro Retail. It is 20 days late, so the screen shows the interest owed and a reminder with a Paytm payment link for the owner to send.
-7. **Paste a bill.** Click *Pharma stockist bill*, then *Read bill*. The GSTIN checksum passes and the same flow runs on a bill typed in from paper.
-8. **Try a weaker shop.** Pick *Shree Hardware #2* or *Jan Seva Chemist #11*, which take in much less a day. The model declines the full amount, says why, and says how much it can cover.
+## Project status
 
-The footer shows how good the models are on synthetic data.
+This is a hackathon build. Here is what runs today and what is still to do.
 
-## How good is it?
-
-All numbers below come from synthetic data (see the next section) and are reproduced by `python -m paytmkhata.train`.
-
-| Model | Test | Result |
-|---|---|---|
-| Settlement forecast (gradient-boosted quantile regression, P10/P50/P90) | Backtest on the last 30 days, 240 shops | Daily error (WAPE) 18.6% vs 22.3% for a same-weekday baseline; 30-day total error 5.4% vs 7.3%; 83% of days inside the 10 to 90% band |
-| Repayment model (gradient-boosted classifier) | Out-of-time: 1,920 offers made on the demo day, labelled by the next 33 days, which include business shocks the model never saw | AUC 0.93; on-time rate 97.2% for approved offers against 66.1% for all offers |
-
-## What is real and what is not
-
-- **Merchants and settlements are synthetic.** `data.py` generates 240 shops with weekly rhythm by shop type, a salary-week bump, festival peaks, trends, closed days and noise, plus a hidden 45-day "what actually happened" window with shocks, used only to label training data. Paytm's real input would be each merchant's daily QR and Soundbox settlements, used with consent.
-- **Pricing is illustrative.** The fee (0.05% a day) is a placeholder. In the product a partner NBFC underwrites, sets the rate and shows a Key Fact Statement; Paytm acts as the Lending Service Provider under the RBI Digital Lending Directions, and the lender pays the supplier directly.
-- **The legal rules are real and cited.** `rules.json` holds the MSMED periods, the 3× bank rate multiple and the RBI Bank Rate of 6.25% (after the policy of 4 Dec 2026). The pay-by date and the 43B(h) figure are planning aids; a CA confirms the tax effect and the exact day count.
-- **Bill reading.** The Android app reads photos on the phone (ML Kit OCR, English and Hindi). The web prototype reads pasted text with rules, and photos with Claude when a key is set.
+| Area | Status |
+|---|---|
+| 3-way matcher (quantity, rate, invoice total) | Working |
+| MSMED 45-day timer and interest estimate | Working |
+| WhatsApp reminder drafts (overdue and upcoming) | Working |
+| Dual-script OCR engine (Latin + Devanagari, bundled) | Working, in code |
+| Device telemetry HUD (thermal state, battery temperature, latencies) | Working |
+| CSV export and USB sync to laptop companion | Working |
+| Compose UI | Shows the sample reconciliation with the telemetry HUD |
+| LiteRT-LM model extraction | Prompt and fallback ready; the engine call is the next task. Until then the **regex parser** reads bills |
+| Live CameraX capture screen | Dependencies added; capture-to-OCR screen still to wire into the UI |
+| Real-world accuracy testing on messy bills | Not done yet |
 
 ## Repository layout
 
-```
-paytm-credit/                 The Paytm prototype (Python, FastAPI, scikit-learn)
-  paytmkhata/
-    clock.py                  Three-way match, objection, MSMED pay-by clock, interest, reminders
-    rules.json                Legal periods and rates, with sources
-    bills.py                  Bill fields, GSTIN checksum, text reader, optional Claude photo reader
-    data.py                   Synthetic merchants and settlements
-    features.py, forecast.py  30-day settlement forecast (P10/P50/P90) and backtest
-    risk.py                   Repayment labels, offer features and the repayment model
-    offer.py                  Sizes the credit to the shortfall and picks the tenure
-    explain.py                Explanations in English, Hindi and Kannada
-    samples.py                Demo bills
-    models.py, train.py       Training, caching and metrics
-    api.py                    API and demo screen
-  static/index.html           Demo screen
-  tests/                      25 tests, including the KhataSync golden case
-KhataSync-starter/            The original KhataSync Android app and laptop companion (Kotlin)
-docs/
-  CASE-STUDY.md               Detailed case study for the shortlist round
-  IDEA-one-page.md            The Stage 1 one-page idea
-  KhataSync-for-Paytm-deck.pptx  Pitch deck (PDF copy beside it)
-  KHATASYNC-ANDROID.md        The original KhataSync README
+The Android project and companion live in [`KhataSync-starter/KhataSync/`](KhataSync-starter/KhataSync).
+
+```text
+KhataSync-starter/KhataSync/
+├── app/src/main/java/com/khatasync/
+│   ├── MainActivity.kt                 # Compose UI: telemetry HUD + reconciliation cards
+│   ├── data/Models.kt                  # BillDocument, LineItem, ReconciliationResult, telemetry
+│   ├── ocr/VernacularOcrEngine.kt      # Offline Latin + Devanagari OCR
+│   ├── ai/LocalLlmEngine.kt            # LiteRT-LM wrapper + regex fallback
+│   ├── domain/ReconciliationEngine.kt  # 3-way matcher + MSMED 45-day engine
+│   ├── telemetry/DeviceTelemetryMonitor.kt
+│   └── bridge/OfficeKitExporter.kt     # CSV export + push to laptop
+├── office-kit-companion/               # Flask server that receives batches over USB
+├── sample-data/sample_bills.json       # PO + challan + invoice test scenario
+├── scripts/push_model.sh               # adb helper to push the model file
+└── gradle/libs.versions.toml           # dependency versions
 ```
 
-## API
+## Getting started
 
-| Endpoint | What it does |
-|---|---|
-| `GET /api/meta` | Demo shops, scenarios, sample bills, model metrics, whether photo reading is on |
-| `POST /api/analyze` | `{merchant_id, scenario_id or purchase, raise_objection, lang}`: bill check, clock, forecast, decision and reminder |
-| `POST /api/read-text` | `{text}`: fields from a pasted invoice, GSTIN check, and a purchase ready for `/api/analyze` |
-| `POST /api/read-image` | `{image_b64, media_type}`: the same from a photo, with Claude |
+**You need:** Android Studio with JDK 17, an arm64 Android phone (Android 8.0+), Python 3 for the optional laptop companion, and `adb`.
 
-## Open points
+### 1. Build and run the app
 
-- Whether daily repayment can be netted from settlements under the payment aggregator rules, or must go through UPI AutoPay or e-NACH.
-- The partner lender's minimum ticket, tenure and pricing.
-- The exact day count for the MSMED period, to be confirmed with a CA.
+1. Open `KhataSync-starter/KhataSync` in Android Studio and let Gradle sync.
+2. Run on a connected phone.
+3. The home screen shows the sample reconciliation straight away, with no model file needed.
+
+If your toolchain uses Kotlin 2.2.x, lower the `litertlm` version in `gradle/libs.versions.toml` to `0.16.1`.
+
+### 2. Add an on-device model (optional)
+
+Download a `.litertlm` model (for example a Gemma or Qwen build from the Hugging Face `litert-community` page) and push it:
+
+```bash
+cd KhataSync-starter/KhataSync
+chmod +x scripts/push_model.sh
+./scripts/push_model.sh ./models/<your-model>.litertlm
+```
+
+Model files are git-ignored because they are large. With no model on the device, the app uses the regex parser and keeps working.
+
+### 3. Run the laptop companion
+
+```bash
+cd KhataSync-starter/KhataSync/office-kit-companion
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python sync_server.py
+```
+
+In another terminal, with the phone plugged in by USB:
+
+```bash
+adb reverse tcp:8765 tcp:8765
+```
+
+Tap **Sync Batch to Office Kit Companion** in the app. The laptop writes a timestamped `.json` and `.csv` into `exports/`. This works in Airplane Mode because the traffic goes over the USB cable.
+
+## Design choices
+
+- **Offline first.** A shop owner's purchase history stays on their phone.
+- **Rules for money, models for reading.** The language model only turns messy text into fields. Every rupee figure comes from deterministic code.
+- **Hindi and English together.** Devanagari OCR runs beside Latin OCR so mixed bills are read.
+- **Gentle failure.** No model file, no laptop or a blurry photo degrades to a simpler path instead of crashing.
+- **Visible device health.** Thermal state, battery temperature and latency are shown so on-device performance can be judged.
+
+## Roadmap
+
+1. Connect the LiteRT-LM engine so the model, not regex, extracts fields.
+2. Camera screen with blur and thermal gating before OCR.
+3. Fuzzy item matching, since suppliers often name the same item differently.
+4. Correction screen so users can fix OCR mistakes before reconciling.
+5. Persist bills in local storage and track many invoices per supplier.
+6. Support for more Indian scripts and languages.
+
+## Tech stack
+
+Kotlin, Jetpack Compose, CameraX, ML Kit Text Recognition (Latin and Devanagari), LiteRT and LiteRT-LM, kotlinx.serialization, Python and Flask for the companion.
 
 ## License
 
-MIT, see `LICENSE`.
+MIT. See [LICENSE](LICENSE).
+
+---
+
+<div align="center">
+
+Made by **Apoorv Chowdhary** for the iQOO Builders Cup.
+
+</div>

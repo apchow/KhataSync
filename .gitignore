@@ -35,6 +35,3 @@ exports/
 
 # paytm-credit
 paytm-credit/.cache/
-__pycache__/
-*.pyc
-.venv/
